@@ -6,22 +6,11 @@ const root = document.querySelector("#app");
 
 root.innerHTML = `
   <main class="shell">
-    <header class="topbar">
-      <a class="brand" href="/" aria-label="Voxiom home">
-        <span class="brand-mark">V</span>
-        <span>VOXIOM</span>
-      </a>
-      <div class="topbar-meta">
-        <span class="status-dot"></span>
-        <span>LOCAL WORKSPACE</span>
-      </div>
-      <button class="button button-quiet" id="export-project" type="button">Export project</button>
-    </header>
-
     <section class="welcome" id="welcome">
+      <div class="welcome-brand"><span class="brand-mark">V</span> VOXIOM</div>
       <div class="eyebrow">ONE-TIME 3D WORKSPACE</div>
       <h1>Make something<br /><span>three-dimensional.</span></h1>
-      <p>Create a fresh scene or import a project file. Your working project stays in this browser.</p>
+      <p>Create a fresh scene or open a Voxiom project. Your work is saved locally in this browser.</p>
       <div class="welcome-actions">
         <button class="button button-primary" id="new-project" type="button">＋ New project</button>
         <label class="button button-secondary" for="import-project">Import project</label>
@@ -30,77 +19,143 @@ root.innerHTML = `
       <div class="privacy-note">No account · Local browser storage · Export when finished</div>
     </section>
 
-    <section class="editor-layout hidden" id="editor-layout">
-      <aside class="panel hierarchy-panel">
-        <div class="panel-heading"><span>SCENE</span><button id="add-cube" class="icon-button" title="Add cube">＋</button></div>
-        <div id="object-list" class="object-list"></div>
-        <div class="panel-foot">OBJECT HIERARCHY</div>
-      </aside>
+    <section class="workspace hidden" id="editor-layout">
+      <div id="viewport" class="viewport"></div>
 
-      <section class="viewport-panel">
-        <div class="viewport-toolbar">
-          <span id="project-name">Untitled Project</span>
-          <span class="viewport-hint">Drag to orbit · Scroll to zoom</span>
-        </div>
-        <div id="viewport" class="viewport"></div>
-        <div class="viewport-footer"><span>PERSP</span><span id="object-count">0 OBJECTS</span></div>
-      </section>
+      <button class="floating-button menu-button" id="menu-toggle" aria-label="Open menu">☰</button>
+      <button class="floating-button undo-button" id="undo-button" aria-label="Undo" title="Undo coming soon">↶</button>
 
-      <aside class="panel inspector-panel">
-        <div class="panel-heading">INSPECTOR</div>
-        <div id="inspector-content" class="inspector-content">
-          <p class="muted">Select an object to inspect its properties.</p>
+      <div class="position-hud">
+        <strong>Pos. (cm)</strong>
+        <div><b>X</b><span>0</span></div>
+        <div><b>Y</b><span>0</span></div>
+        <div><b>Z</b><span>0</span></div>
+      </div>
+
+      <button class="premium-tile" id="premium-button" type="button">
+        <span class="premium-mark">◈</span>
+        <small>Voxiom Plus</small>
+      </button>
+
+      <button class="library-tile" id="library-toggle" type="button">
+        <span class="library-icon">▣＋</span>
+        <small>Perpustakaan</small>
+      </button>
+
+      <nav class="bottom-tools" aria-label="3D tools">
+        <button class="tool-button tool-label active" data-tool="tools" type="button"><span class="tool-symbol">⌃</span><small>Alat</small></button>
+        <button class="tool-button" data-tool="point" type="button" aria-label="Point"><span class="tool-symbol point-symbol"></span></button>
+        <button class="tool-button" data-tool="line" type="button" aria-label="Line"><span class="tool-symbol line-symbol"></span></button>
+        <button class="tool-button" data-tool="plane" type="button" aria-label="Plane"><span class="tool-symbol plane-symbol"></span></button>
+        <button class="tool-button cube-tool" data-tool="cube" type="button" aria-label="Add cube"><span class="cube-symbol">◇</span></button>
+      </nav>
+
+      <aside class="side-drawer" id="side-drawer" aria-hidden="true">
+        <div class="drawer-heading"><strong id="drawer-title">Menu</strong><button id="close-drawer" type="button">×</button></div>
+        <div class="drawer-actions">
+          <button id="drawer-export" type="button">Export project</button>
+          <label for="import-project">Import project</label>
+          <button id="drawer-add-cube" type="button">＋ Add cube</button>
+        </div>
+        <div class="drawer-section">
+          <div class="drawer-section-title">SCENE OBJECTS</div>
+          <div id="object-list" class="object-list"></div>
+        </div>
+        <div class="drawer-section inspector-section">
+          <div class="drawer-section-title">INSPECTOR</div>
+          <div id="inspector-content" class="inspector-content"><p class="muted">Select an object to inspect its properties.</p></div>
         </div>
       </aside>
+      <div class="drawer-backdrop" id="drawer-backdrop"></div>
+      <div class="toast" id="toast" role="status"></div>
     </section>
   </main>
 `;
 
 const store = createProjectStore();
+const $ = (selector) => document.querySelector(selector);
 const editor = createEditor({
-  viewport: document.querySelector("#viewport"),
-  objectList: document.querySelector("#object-list"),
-  inspector: document.querySelector("#inspector-content"),
-  onChange: (snapshot) => {
-    document.querySelector("#object-count").textContent = `${snapshot.objects.length} OBJECTS`;
-    store.save(snapshot);
-  }
+  viewport: $("#viewport"),
+  objectList: $("#object-list"),
+  inspector: $("#inspector-content"),
+  onChange: (snapshot) => store.save(snapshot)
 });
 
-document.querySelector("#new-project").addEventListener("click", async () => {
-  editor.newProject();
-  document.querySelector("#welcome").classList.add("hidden");
-  document.querySelector("#editor-layout").classList.remove("hidden");
-});
-
-document.querySelector("#add-cube").addEventListener("click", () => editor.addCube());
-
-document.querySelector("#export-project").addEventListener("click", () => {
+function openWorkspace() {
+  $("#welcome").classList.add("hidden");
+  $("#editor-layout").classList.remove("hidden");
+}
+function toggleDrawer(title = "Menu") {
+  $("#drawer-title").textContent = title;
+  $("#side-drawer").classList.toggle("open");
+  $("#drawer-backdrop").classList.toggle("visible");
+  $("#side-drawer").setAttribute("aria-hidden", String(!$("#side-drawer").classList.contains("open")));
+}
+function exportProject() {
   const data = JSON.stringify(editor.getSnapshot(), null, 2);
   const blob = new Blob([data], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
-  link.href = URL.createObjectURL(blob);
+  link.href = url;
   link.download = "voxiom-project.voxiom";
   link.click();
-  URL.revokeObjectURL(link.href);
-});
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+let toastTimer;
+function showToast(message) {
+  const toast = $("#toast");
+  toast.textContent = message;
+  toast.classList.add("visible");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.remove("visible"), 1900);
+}
 
-document.querySelector("#import-project").addEventListener("change", async (event) => {
+$("#new-project").addEventListener("click", () => {
+  editor.newProject();
+  openWorkspace();
+});
+$("#menu-toggle").addEventListener("click", () => toggleDrawer("Menu"));
+$("#library-toggle").addEventListener("click", () => toggleDrawer("Perpustakaan"));
+$("#close-drawer").addEventListener("click", () => toggleDrawer());
+$("#drawer-backdrop").addEventListener("click", () => toggleDrawer());
+$("#drawer-export").addEventListener("click", exportProject);
+$("#drawer-add-cube").addEventListener("click", () => {
+  editor.addCube();
+  toggleDrawer();
+});
+$("#undo-button").addEventListener("click", () => showToast("Undo akan tersedia di update berikutnya."));
+$("#premium-button").addEventListener("click", () => showToast("Voxiom Plus — coming soon."));
+$("#import-project").addEventListener("change", async (event) => {
   const file = event.target.files?.[0];
   if (!file) return;
   try {
-    const text = await file.text();
-    editor.loadSnapshot(JSON.parse(text));
-    document.querySelector("#welcome").classList.add("hidden");
-    document.querySelector("#editor-layout").classList.remove("hidden");
+    editor.loadSnapshot(JSON.parse(await file.text()));
+    openWorkspace();
+    showToast("Project berhasil dibuka.");
   } catch {
-    alert("That project file could not be opened.");
+    showToast("File project tidak dapat dibuka.");
   }
+  event.target.value = "";
+});
+
+document.querySelectorAll(".tool-button").forEach((button) => {
+  button.addEventListener("click", () => {
+    const tool = button.dataset.tool;
+    document.querySelectorAll(".tool-button").forEach((item) => item.classList.toggle("active", item === button));
+    if (tool === "cube") {
+      editor.addCube();
+      return;
+    }
+    if (tool === "tools") {
+      toggleDrawer("Alat");
+      return;
+    }
+    showToast(`Mode ${tool} belum tersedia.`);
+  });
 });
 
 const saved = await store.load();
 if (saved) {
   editor.loadSnapshot(saved);
-  document.querySelector("#welcome").classList.add("hidden");
-  document.querySelector("#editor-layout").classList.remove("hidden");
+  openWorkspace();
 }
