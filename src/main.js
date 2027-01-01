@@ -25,7 +25,7 @@ root.innerHTML = `
       <div class="welcome-actions">
         <button class="button button-primary" id="new-project" type="button">＋ New project</button>
         <label class="button button-secondary" for="import-project">Import project</label>
-        <input id="import-project" type="file" accept=".voxiom,.json,.glb,.gltf,.obj" hidden />
+        <input id="import-project" type="file" accept=".voxiom,.json" hidden />
       </div>
       <div class="privacy-note">No account · Local browser storage · Export when finished</div>
     </section>
