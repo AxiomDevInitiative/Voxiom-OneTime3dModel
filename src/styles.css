@@ -136,3 +136,18 @@ button { cursor: pointer; }
 .toast{bottom:calc(clamp(76px,12vh,112px) + 16px)}
 @media(min-width:900px){.workspace{max-width:1100px;height:100vh;margin:0 auto}.tool-palette{width:136px}.palette-button{min-height:96px}.library-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:420px){.topbar{height:72px}.topbar .top-menu{font-size:29px}.tool-palette{top:74px;width:68px;grid-template-columns:1fr}.palette-button{min-height:66px}.palette-button span{font-size:28px}.palette-button small{font-size:9px}.menu-panel{top:72px;width:min(300px,70vw)}.library-panel{inset:0 0 76px}.library-heading{height:72px}.library-grid{gap:18px 12px;padding:14px}.library-grid button span{border-radius:10px}.position-hud{top:78px}.bottom-dock{height:76px}}
+
+
+/* Core modeling inspector */
+.inspector-card{position:absolute;z-index:5;right:8px;top:calc(clamp(72px,10vh,112px) + 8px);width:min(245px,48vw);max-height:52%;overflow:auto;padding:10px;border:1px solid #687582;border-radius:10px;background:#252b32ed;box-shadow:0 8px 22px #0004}
+.inspector-card-title{margin-bottom:8px;color:#dce4ee;font-size:12px;font-weight:750}
+.object-list{display:flex;gap:5px;overflow-x:auto;padding-bottom:7px}
+.object-row{flex:none;width:auto;max-width:100%;padding:7px 9px;border:1px solid #4a5662;border-radius:6px;color:#c8d2df;background:#333d47;font-size:11px}
+.object-row.active{color:#07150b;background:#00ee58;border-color:#00ee58}
+.inspector-content{padding:4px 0 8px}
+.inspector-object-name{display:block;margin:3px 0 8px;color:#fff;font-size:12px}
+.property-field{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:6px 0;color:#c3ccd6;font-size:10px}
+.property-field input[type=number]{width:78px;padding:5px;border:1px solid #52606d;border-radius:5px;color:white;background:#303943;font-size:11px}
+.property-field input[type=color]{width:78px;height:26px;padding:1px;border:1px solid #52606d;border-radius:5px;background:#303943}
+.inspector-delete{width:100%;margin-top:8px;padding:8px;border:1px solid #74474a;border-radius:6px;color:#ffdfe1;background:#512d32;font-size:11px}
+@media(max-width:420px){.inspector-card{top:78px;right:5px;width:min(190px,48vw);max-height:43%;padding:7px}.inspector-card-title{font-size:10px}.property-field{font-size:9px}.property-field input[type=number],.property-field input[type=color]{width:65px}}
