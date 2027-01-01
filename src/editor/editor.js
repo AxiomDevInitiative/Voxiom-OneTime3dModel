@@ -1,188 +1,31 @@
 import * as THREE from "three";
-import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-
-export function createEditor({ viewport, objectList, inspector, onChange }) {
-  const scene = new THREE.Scene();
-  scene.background = new THREE.Color("#171b22");
-
-  const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 1000);
-  camera.position.set(5, 4, 6);
-
-  const renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
-  viewport.appendChild(renderer.domElement);
-
-  const controls = new OrbitControls(camera, renderer.domElement);
-  controls.enableDamping = true;
-
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x566070, 2));
-  const keyLight = new THREE.DirectionalLight(0xffffff, 2.2);
-  keyLight.position.set(4, 8, 5);
-  scene.add(keyLight);
-
-  const grid = new THREE.GridHelper(20, 20, 0x536071, 0x303844);
-  scene.add(grid);
-
-  const objects = new Map();
-  let selectedId = null;
-  let projectName = "Untitled Project";
-
-  function resize() {
-    const width = Math.max(viewport.clientWidth, 1);
-    const height = Math.max(viewport.clientHeight, 1);
-    camera.aspect = width / height;
-    camera.updateProjectionMatrix();
-    renderer.setSize(width, height);
-  }
-
-  const observer = new ResizeObserver(resize);
-  observer.observe(viewport);
-  resize();
-
-  function serialize() {
-    return {
-      format: "voxiom-project",
-      version: 1,
-      name: projectName,
-      objects: [...objects.entries()].map(([id, mesh]) => ({
-        id,
-        name: mesh.name,
-        type: mesh.userData.primitive || "box",
-        position: mesh.position.toArray(),
-        rotation: mesh.rotation.toArray().slice(0, 3),
-        scale: mesh.scale.toArray(),
-        color: "#" + mesh.material.color.getHexString()
-      }))
-    };
-  }
-
-  function notify() {
-    renderObjectList();
-    renderInspector();
-    onChange(serialize());
-  }
-
-  function addCube(data = {}) {
-    const geometry = new THREE.BoxGeometry(1, 1, 1);
-    const material = new THREE.MeshStandardMaterial({ color: data.color || "#8b9cff", roughness: 0.55 });
-    const mesh = new THREE.Mesh(geometry, material);
-    const id = data.id || crypto.randomUUID();
-    mesh.name = data.name || `Cube ${objects.size + 1}`;
-    mesh.userData.primitive = "box";
-    mesh.position.fromArray(data.position || [0, 0.5, 0]);
-    if (data.rotation) mesh.rotation.set(...data.rotation);
-    mesh.scale.fromArray(data.scale || [1, 1, 1]);
-    mesh.userData.voxiomId = id;
-    objects.set(id, mesh);
-    scene.add(mesh);
-    selectedId = id;
-    notify();
-  }
-
-  function renderObjectList() {
-    objectList.innerHTML = "";
-    for (const [id, mesh] of objects) {
-      const button = document.createElement("button");
-      button.className = "object-row" + (id === selectedId ? " active" : "");
-      button.textContent = "◇  " + mesh.name;
-      button.addEventListener("click", () => {
-        selectedId = id;
-        renderObjectList();
-        renderInspector();
-      });
-      objectList.appendChild(button);
-    }
-  }
-
-  function renderInspector() {
-    inspector.innerHTML = "";
-    const mesh = objects.get(selectedId);
-    if (!mesh) {
-      inspector.innerHTML = '<p class="muted">Select an object to inspect its properties.</p>';
-      return;
-    }
-
-    const fields = [
-      ["Position X", "position", 0], ["Position Y", "position", 1], ["Position Z", "position", 2],
-      ["Scale X", "scale", 0], ["Scale Y", "scale", 1], ["Scale Z", "scale", 2]
-    ];
-    const title = document.createElement("div");
-    title.className = "inspector-object-name";
-    title.textContent = mesh.name;
-    inspector.appendChild(title);
-
-    for (const [label, property, axis] of fields) {
-      const wrap = document.createElement("label");
-      wrap.className = "property-field";
-      const text = document.createElement("span");
-      text.textContent = label;
-      const input = document.createElement("input");
-      input.type = "number";
-      input.step = "0.1";
-      input.value = mesh[property].toArray()[axis];
-      input.addEventListener("change", () => {
-        const values = mesh[property].toArray();
-        values[axis] = Number(input.value);
-        mesh[property].fromArray(values);
-        onChange(serialize());
-      });
-      wrap.append(text, input);
-      inspector.appendChild(wrap);
-    }
-
-    const colorWrap = document.createElement("label");
-    colorWrap.className = "property-field";
-    colorWrap.innerHTML = "<span>Material color</span>";
-    const color = document.createElement("input");
-    color.type = "color";
-    color.value = "#" + mesh.material.color.getHexString();
-    color.addEventListener("input", () => {
-      mesh.material.color.set(color.value);
-      onChange(serialize());
-    });
-    colorWrap.appendChild(color);
-    inspector.appendChild(colorWrap);
-  }
-
-  function newProject() {
-    for (const mesh of objects.values()) {
-      scene.remove(mesh);
-      mesh.geometry.dispose();
-      mesh.material.dispose();
-    }
-    objects.clear();
-    projectName = "Untitled Project";
-    addCube();
-  }
-
-  function loadSnapshot(snapshot) {
-    if (!snapshot || snapshot.format !== "voxiom-project" || !Array.isArray(snapshot.objects)) {
-      throw new Error("Invalid Voxiom project");
-    }
-    for (const mesh of objects.values()) {
-      scene.remove(mesh);
-      mesh.geometry.dispose();
-      mesh.material.dispose();
-    }
-    objects.clear();
-    projectName = snapshot.name || "Imported Project";
-    for (const item of snapshot.objects) addCube(item);
-    if (snapshot.objects.length === 0) notify();
-    document.querySelector("#project-name").textContent = projectName;
-  }
-
-  function animate() {
-    requestAnimationFrame(animate);
-    controls.update();
-    renderer.render(scene, camera);
-  }
-  animate();
-
-  return {
-    newProject,
-    addCube,
-    getSnapshot: serialize,
-    loadSnapshot
-  };
+import {OrbitControls} from "three/addons/controls/OrbitControls.js";
+import {TransformControls} from "three/addons/controls/TransformControls.js";
+export function createEditor({viewport,objectList,inspector,onChange,positionHud,onNotice=()=>{}}){
+ const scene=new THREE.Scene();scene.background=new THREE.Color("#424d59");
+ const camera=new THREE.PerspectiveCamera(50,1,.1,1000);camera.position.set(5,4,6);
+ const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.outputColorSpace=THREE.SRGBColorSpace;viewport.append(renderer.domElement);
+ const orbit=new OrbitControls(camera,renderer.domElement);orbit.enableDamping=true;orbit.target.set(0,.4,0);
+ scene.add(new THREE.HemisphereLight(0xffffff,0x667080,2));const light=new THREE.DirectionalLight(0xffffff,2);light.position.set(4,8,5);scene.add(light);
+ scene.add(new THREE.GridHelper(30,30,0x73808d,0x64717e));
+ const objects=new Map();let selected=null,name="Untitled Project";
+ const gizmo=new TransformControls(camera,renderer.domElement);scene.add(gizmo.getHelper());gizmo.addEventListener("dragging-changed",e=>orbit.enabled=!e.value);gizmo.addEventListener("objectChange",()=>{hud();renderInspector();onChange(snapshot());});gizmo.addEventListener("mouseUp",()=>onChange(snapshot()));
+ const ray=new THREE.Raycaster(),p=new THREE.Vector2();
+ const resize=()=>{const w=Math.max(viewport.clientWidth,1),h=Math.max(viewport.clientHeight,1);camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h);};const ro=new ResizeObserver(resize);ro.observe(viewport);resize();
+ function snapshot(){return{format:"voxiom-project",version:1,name,objects:[...objects].map(([id,m])=>({id,name:m.name,type:"box",position:m.position.toArray(),rotation:m.rotation.toArray().slice(0,3),scale:m.scale.toArray(),color:"#"+m.material.color.getHexString()}))};}
+ function hud(){const m=objects.get(selected);for(const a of ["x","y","z"])if(positionHud?.[a])positionHud[a].textContent=m?m.position[a].toFixed(2).replace(/\.00$/,""):"0";}
+ function select(id){selected=id;const m=objects.get(id);if(m)gizmo.attach(m);else gizmo.detach();renderList();renderInspector();hud();}
+ function addCube(d={}){const m=new THREE.Mesh(new THREE.BoxGeometry(1,1,1),new THREE.MeshStandardMaterial({color:d.color||"#bcbcbc",roughness:.65}));const id=d.id||crypto.randomUUID();m.name=d.name||"Cube "+(objects.size+1);m.position.fromArray(d.position||[0,.5,0]);if(d.rotation)m.rotation.set(...d.rotation);m.scale.fromArray(d.scale||[1,1,1]);m.userData.id=id;objects.set(id,m);scene.add(m);select(id);onChange(snapshot());}
+ function renderList(){objectList.innerHTML="";for(const[id,m]of objects){const b=document.createElement("button");b.className="object-row"+(id===selected?" active":"");b.textContent="◇ "+m.name;b.onclick=()=>select(id);objectList.append(b);}}
+ function renderInspector(){inspector.innerHTML="";const m=objects.get(selected);if(!m){inspector.innerHTML='<p class="muted">Pilih objek untuk mengedit propertinya.</p>';return;}const h=document.createElement("strong");h.className="inspector-object-name";h.textContent=m.name;inspector.append(h);for(const[label,prop,i]of [["Posisi X","position",0],["Posisi Y","position",1],["Posisi Z","position",2],["Rotasi X","rotation",0],["Rotasi Y","rotation",1],["Rotasi Z","rotation",2],["Skala X","scale",0],["Skala Y","scale",1],["Skala Z","scale",2]]){const row=document.createElement("label");row.className="property-field";const span=document.createElement("span");span.textContent=label;const input=document.createElement("input");input.type="number";input.step=".1";input.value=m[prop].toArray()[i].toFixed(2);input.onchange=()=>{const v=m[prop].toArray();v[i]=Number(input.value);m[prop].fromArray(v);hud();onChange(snapshot());};row.append(span,input);inspector.append(row);}const row=document.createElement("label");row.className="property-field";row.innerHTML="<span>Warna objek</span>";const color=document.createElement("input");color.type="color";color.value="#"+m.material.color.getHexString();color.oninput=()=>{m.material.color.set(color.value);onChange(snapshot());};row.append(color);inspector.append(row);const del=document.createElement("button");del.className="inspector-delete";del.textContent="Hapus objek";del.onclick=deleteSelected;inspector.append(del);}
+ function deleteSelected(){const m=objects.get(selected);if(!m){onNotice("Pilih objek dulu.");return;}scene.remove(m);m.geometry.dispose();m.material.dispose();objects.delete(selected);selected=null;gizmo.detach();renderList();renderInspector();hud();onChange(snapshot());}
+ function setTransformMode(mode){gizmo.setMode(mode);if(!objects.has(selected))onNotice("Pilih objek di viewport terlebih dahulu.");}
+ function pointerDown(e){if(e.button!==0||e.target!==renderer.domElement||gizmo.axis!==null)return;const r=renderer.domElement.getBoundingClientRect();p.set((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height)*2+1);ray.setFromCamera(p,camera);const hit=ray.intersectObjects([...objects.values()]);select(hit.length?hit[0].object.userData.id:null);}
+ renderer.domElement.addEventListener("pointerdown",pointerDown);
+ function resetCamera(){camera.position.set(5,4,6);orbit.target.set(0,.4,0);orbit.update();}
+ function clear(){for(const m of objects.values()){scene.remove(m);m.geometry.dispose();m.material.dispose();}objects.clear();selected=null;gizmo.detach();}
+ function newProject(){clear();name="Untitled Project";addCube();}
+ function loadSnapshot(s){if(!s||s.format!=="voxiom-project"||!Array.isArray(s.objects))throw Error("Invalid project");clear();name=s.name||"Imported Project";for(const d of s.objects)addCube(d);if(!s.objects.length){renderList();renderInspector();hud();onChange(snapshot());}}
+ function animate(){requestAnimationFrame(animate);orbit.update();renderer.render(scene,camera);}animate();
+ return{newProject,addCube,deleteSelected,setTransformMode,resetCamera,getSnapshot:snapshot,loadSnapshot};
 }
